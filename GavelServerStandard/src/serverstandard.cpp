@@ -5,9 +5,15 @@
 #include "serverconfig.h"
 #include "sseterminal.h"
 
-static void setupUpgrade(ArrayDirectory* dir) {
-  LittleFS.format();
-  LittleFS.begin();
+bool formatLittleFS() {
+  return LittleFS.format() && LittleFS.begin();
+}
+
+static void setupUpgrade(ArrayDirectory* dir, bool formatOnMountFailure) {
+  if (!LittleFS.begin()) {
+    if (formatOnMountFailure && LittleFS.format()) { LittleFS.begin(); }
+  }
+  if (dir == nullptr) return;
   AliasDirectory* var = new AliasDirectory("var");
   var->setParent(dir);
   var->addAlias("pico.bin", "/pico.bin", READ_WRITE);
@@ -19,7 +25,7 @@ static JsonFile serverFile(&serverConfig, "server-info.json", READ_WRITE);
 
 void loadServerStandard(JsonInterface* programMem, JsonInterface* hwlist, JsonInterface* license,
                         JsonInterface* ethernet, ServerModule* server, FileSystem* fs, TaskManager* taskManager,
-                        JsonInterface* memory, DeviceCmd* device) {
+                        JsonInterface* memory, DeviceCmd* device, bool formatOnMountFailure) {
   ArrayDirectory* dir = static_cast<ArrayDirectory*>(fs->open("/"));
   dir->addDirectory("www");
 
@@ -27,7 +33,7 @@ void loadServerStandard(JsonInterface* programMem, JsonInterface* hwlist, JsonIn
   dir->addDirectory("api");
   dir->addDirectory("js");
   dir->addDirectory("style");
-  setupUpgrade(dir);
+  setupUpgrade(dir, formatOnMountFailure);
 
   registerStaticHTMLFiles(static_cast<ArrayDirectory*>(fs->open("/www")));
   registerStaticJSFiles(static_cast<ArrayDirectory*>(fs->open("/www/js")));

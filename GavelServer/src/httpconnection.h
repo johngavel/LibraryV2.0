@@ -46,7 +46,11 @@ public:
     file = nullptr;
     if (api) api->clear();
     api = nullptr;
-    _buffer = "";
+    _buffer[0] = '\0';
+    _bufferLen = 0;
+    _headerBytes = 0;
+    _requestStartMs = 0;
+    _lastWasCr = false;
 
     state = StartClientConnection;
     method = HTTP_NONE;
@@ -100,10 +104,20 @@ private:
   ClientState processClient();
   ClientState processStream();
 
+  static constexpr size_t MAX_HTTP_LINE_LEN = 512;
+  static constexpr size_t MAX_TOTAL_HEADER_BYTES = 4096;
+  static constexpr unsigned int MAX_BYTES_PER_PASS = 512;
+  static constexpr unsigned int MAX_BODY_BYTES_PER_PASS = 4096;
+  static constexpr unsigned long REQUEST_TIMEOUT_MS = 5000;
+
   DigitalFileSystem* _dfs = nullptr;
   String _errorPage = "";
-  Client* _client;
-  String _buffer = "";
+  Client* _client = nullptr;
+  char _buffer[MAX_HTTP_LINE_LEN + 1] = {0};
+  size_t _bufferLen = 0;
+  size_t _headerBytes = 0;
+  unsigned long _requestStartMs = 0;
+  bool _lastWasCr = false;
 };
 
 #endif // __GAVEL_HTTP_CONNECTION_H

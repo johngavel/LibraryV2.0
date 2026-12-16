@@ -22,7 +22,8 @@ GPIOPin* GPIOManager::addPin(unsigned int deviceIdx, int pin, int logicalIndex, 
   if ((_pin != nullptr) && (_pin->getConfig()->type == Available)) {
     _pin->getConfig()->type = type;
     _pin->getConfig()->logicalIndex = logicalIndex;
-    strncpy(_pin->getConfig()->note, note, sizeof(_pin->getConfig()->note));
+    memset(_pin->getConfig()->note, 0, sizeof(_pin->getConfig()->note));
+    if (note) strncpy(_pin->getConfig()->note, note, sizeof(_pin->getConfig()->note) - 1);
     _pin->setPol(pol);
   }
   return (_pin);
@@ -34,7 +35,8 @@ bool GPIOManager::addReservePin(unsigned int deviceIdx, int pin, const char* not
   GPIOPin* _pin = find(deviceIdx, pin);
   if (_pin != nullptr) {
     _pin->getConfig()->type = Reserved;
-    strncpy(_pin->getConfig()->note, note, sizeof(_pin->getConfig()->note));
+    memset(_pin->getConfig()->note, 0, sizeof(_pin->getConfig()->note));
+    if (note) strncpy(_pin->getConfig()->note, note, sizeof(_pin->getConfig()->note) - 1);
   }
   return (_pin != nullptr);
 }
@@ -47,9 +49,11 @@ bool GPIOManager::addAvailablePin(unsigned int deviceIdx, int pin) {
   GpioConfig cfg;
   cfg.type = Available;
   cfg.logicalIndex = pins_.count();
-  strncpy(cfg.note, gpioTypeToString(cfg.type), sizeof(cfg.note));
-  GPIOPin* _pin = new GPIOPin(pin, devices_[deviceIdx], cfg, Polarity::Source);
-  return (pins_.push(_pin));
+  memset(cfg.note, 0, sizeof(cfg.note));
+  const char* label = gpioTypeToString(cfg.type);
+  if (label) strncpy(cfg.note, label, sizeof(cfg.note) - 1);
+  GPIOPin localPin(pin, devices_[deviceIdx], cfg, Polarity::Source);
+  return pins_.push(&localPin);
 }
 
 IGPIOBackend* GPIOManager::addDevice(IGPIOBackend* device) {

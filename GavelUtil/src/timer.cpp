@@ -8,7 +8,24 @@ bool Timer::expired() {
 }
 
 int Timer::expiredMilli(unsigned long timeStamp) {
-  return expiredMicro(timeStamp * 1000);
+  int returnCount = 0;
+
+  if (timeout == 0) {
+    returnCount = 1; // Always runs when timeout == 0
+  } else {
+    unsigned long timeoutMs = (timeout < 1000UL) ? 1UL : (timeout / 1000UL);
+    unsigned long refreshMs = refresh / 1000UL;
+    while (run && ((timeStamp - refreshMs) >= timeoutMs)) {
+      refreshMs += timeoutMs;
+      returnCount++;
+      if (returnCount > MAX_RETURN_COUNT) {
+        refreshMs = timeStamp;
+        break;
+      }
+    }
+    refresh = refreshMs * 1000UL;
+  }
+  return returnCount;
 }
 
 int Timer::expiredMicro(unsigned long timeStamp) {

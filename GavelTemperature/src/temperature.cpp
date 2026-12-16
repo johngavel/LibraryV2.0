@@ -1,5 +1,7 @@
 #include "GavelTemperature.h"
 
+#include <math.h>
+
 bool Temperature::validTemperature() {
   return validTemp;
 }
@@ -21,13 +23,23 @@ void Temperature::reservePins(BackendPinSetup* pinsetup) {
 
 bool Temperature::setupTask(OutputInterface* __terminal) {
   if (configured) {
+    if (dht != nullptr) {
+      delete dht;
+      dht = nullptr;
+    }
     dht = new DHT(pin, DHT11);
+    if (dht == nullptr) {
+      validTemp = false;
+      runTimer(false);
+      if (__terminal) __terminal->println(ERROR, "Failed to allocate DHT sensor");
+      return false;
+    }
     setRefreshMilli(refreshRateInValid);
     dht->begin();
     readTemperature();
     runTimer(true);
   } else {
-    __terminal->println(ERROR, "Temperature Sensor Unconfigured");
+    if (__terminal) __terminal->println(ERROR, "Temperature Sensor Unconfigured");
     runTimer(false);
     return false;
   }
@@ -45,12 +57,15 @@ bool Temperature::executeTask() {
 }
 
 int Temperature::readTemperature() {
+  validTemp = false;
   if (dht != nullptr) {
-    int value;
-    value = ((int) dht->readTemperature(true) + memory.data.drift);
-    if ((value > 0) && (value < 150)) {
-      validTemp = true;
-      temperature = value;
+    float rawF = dht->readTemperature(true);
+    if (!isnan(rawF)) {
+      int value = ((int) rawF + (int) memory.data.drift);
+      if ((value > 0) && (value < 150)) {
+        validTemp = true;
+        temperature = value;
+      }
     }
   }
   return temperature;

@@ -1,0 +1,4 @@
+#ifndef __GAVEL_GPIO_TEST_GAVELINTERFACES_H
+#define __GAVEL_GPIO_TEST_GAVELINTERFACES_H
+#include "../../GavelInterfaces/src/IGPIOBackend.h"
+#endif // __GAVEL_GPIO_TEST_GAVELINTERFACES_H

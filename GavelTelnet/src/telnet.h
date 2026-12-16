@@ -11,7 +11,8 @@ public:
   TelnetModule();
   void configure(VirtualServer* __server, const char* __promptString, void (*function)(OutputInterface*)) {
     server = __server;
-    strncpy(promptString, __promptString, 20);
+    memset(promptString, 0, sizeof(promptString));
+    if (__promptString) strncpy(promptString, __promptString, sizeof(promptString) - 1);
     bannerFunction = function;
   };
   virtual void addCmd(TerminalCommand* __termCmd) override;

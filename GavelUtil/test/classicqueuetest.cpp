@@ -138,7 +138,40 @@ void testClassicStack() {
   printf("All ClassicStack tests passed!\n");
 }
 
+void testExternalMemoryAndPolymorphism() {
+  int qBuf[3] = {0};
+  ClassicQueue extQ(3, sizeof(int), qBuf);
+  ClassicList* listQ = &extQ;
+
+  int a = 1, b = 2, c = 3;
+  assert(listQ->push(&a));
+  assert(listQ->push(&b));
+  assert(listQ->push(&c));
+  assert(listQ->full());
+  assert(!listQ->error());
+  assert(listQ->highWaterMark() == 3);
+
+  // pop(nullptr) discards element without copying
+  assert(listQ->pop(nullptr));
+  int out = 0;
+  assert(listQ->pop(&out) && out == 2);
+  assert(listQ->count() == 1);
+
+  int sBuf[2] = {0};
+  ClassicStack extS(2, sizeof(int), sBuf);
+  ClassicList* listS = &extS;
+  assert(listS->push(&a));
+  assert(listS->push(&b));
+  assert(listS->highWaterMark() == 2);
+  assert(listS->pop(nullptr));
+  assert(listS->pop(&out) && out == 1);
+  assert(listS->empty());
+  printf("External memory and ClassicList polymorphism checks passed.\n");
+}
+
 int main() {
   testClassicQueue();
   testClassicStack();
+  testExternalMemoryAndPolymorphism();
+  return 0;
 }

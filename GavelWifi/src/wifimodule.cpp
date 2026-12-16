@@ -30,52 +30,73 @@ void WifiModule::addCmd(TerminalCommand* __termCmd) {
 
 void WifiModule::reservePins(BackendPinSetup* pinsetup) {}
 
-bool WifiModule::setupTask(OutputInterface* __terminal) {
-  bool initializing = true;
-  unsigned int wifiStatus;
+static constexpr unsigned long WIFI_CONNECT_TIMEOUT_MS = 15000UL;
+static constexpr unsigned long WIFI_RETRY_INTERVAL_MS = 10000UL;
 
-  runTask(false);
+bool WifiModule::setupTask(OutputInterface* __terminal) {
+  unsigned int wifiStatus;
+  unsigned long startMs = millis();
+
+  setRefreshMilli(WIFI_RETRY_INTERVAL_MS);
+  runTask(true);
   WiFi.mode(WIFI_STA);
   WiFi.setHostname("GavelWifiModule");
-  __terminal->print(WARNING, "Connecting Wifi to " + String(memory.memory.data.ssid));
+  if (__terminal) __terminal->print(WARNING, "Connecting Wifi to " + String(memory.memory.data.ssid));
   WiFi.begin(memory.memory.data.ssid, memory.memory.data.password);
-  while (initializing) {
+  while ((millis() - startMs) < WIFI_CONNECT_TIMEOUT_MS) {
     wifiStatus = WiFi.status();
     switch (wifiStatus) {
     case WL_NO_MODULE:
-      __terminal->println();
-      __terminal->println(ERROR, "Wifi Module Failed to Connect - No Module");
-      initializing = false;
+      if (__terminal) {
+        __terminal->println();
+        __terminal->println(ERROR, "Wifi Module Failed to Connect - No Module");
+      }
       status = false;
-      break;
+      runTask(false);
+      return false;
     case WL_NO_SSID_AVAIL:
-      __terminal->println();
-      __terminal->println(ERROR, "Wifi Module Failed to Connect - No SSID Available");
-      initializing = false;
+      if (__terminal) {
+        __terminal->println();
+        __terminal->println(ERROR, "Wifi Module Failed to Connect - No SSID Available");
+      }
       status = false;
-      break;
+      return false;
     case WL_CONNECT_FAILED:
-      __terminal->println();
-      __terminal->println(ERROR, "Wifi Module Failed to Connect - Connection Failed");
-      initializing = false;
+      if (__terminal) {
+        __terminal->println();
+        __terminal->println(ERROR, "Wifi Module Failed to Connect - Connection Failed");
+      }
       status = false;
-      break;
+      return false;
     case WL_CONNECTED:
-      __terminal->println();
-      terminal->println(PASSED, "IP Address: ", getIPAddress().toString().c_str());
-      initializing = false;
+      if (__terminal) {
+        __terminal->println();
+        __terminal->println(PASSED, "IP Address: ", getIPAddress().toString().c_str());
+      }
       status = true;
-      break;
+      return true;
     default:
       delay(500);
-      __terminal->print(INFO, ".");
+      if (__terminal) __terminal->print(INFO, ".");
       break;
     }
   }
-  return status;
+  if (__terminal) {
+    __terminal->println();
+    __terminal->println(WARNING, "Wifi connection timed out; retrying in background");
+  }
+  status = false;
+  return false;
 }
 
 bool WifiModule::executeTask() {
+  unsigned int wifiStatus = WiFi.status();
+  if (wifiStatus == WL_CONNECTED) {
+    status = true;
+  } else {
+    status = false;
+    if (wifiStatus != WL_NO_MODULE) { WiFi.begin(memory.memory.data.ssid, memory.memory.data.password); }
+  }
   return true;
 }
 
@@ -206,6 +227,7 @@ bool configParser(OutputInterface* terminal, WifiMemory* memory) {
         matched = true;
         parameter = terminal->readParameter();
         if (parameter) {
+          memset(options[i].target, 0, 16);
           strncpy(options[i].target, parameter, 15);
           memory->setInternal(true);
           actionTaken = true;

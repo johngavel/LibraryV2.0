@@ -9,7 +9,8 @@ TelnetModule::TelnetModule() : Task("Telnet") {
   clientConnected = false;
   server = nullptr;
   bannerFunction = nullptr;
-  strncpy(promptString, "telnet:\\>", 20);
+  memset(promptString, 0, sizeof(promptString));
+  strncpy(promptString, "telnet:\\>", sizeof(promptString) - 1);
 }
 
 void TelnetModule::addCmd(TerminalCommand* __termCmd) {
@@ -19,6 +20,10 @@ void TelnetModule::addCmd(TerminalCommand* __termCmd) {
 }
 
 bool TelnetModule::setupTask(OutputInterface* __terminal) {
+  if (server == nullptr) {
+    if (__terminal) __terminal->println(ERROR, "Telnet server unconfigured");
+    return false;
+  }
   spiWire.wireTake();
   server->begin();
   spiWire.wireGive();
@@ -26,11 +31,12 @@ bool TelnetModule::setupTask(OutputInterface* __terminal) {
 }
 
 bool TelnetModule::executeTask() {
+  if (server == nullptr) return false;
   if (!clientConnected) {
     spiWire.wireTake();
     client = server->accept();
     spiWire.wireGive();
-    if (client->connected()) {
+    if (client && ::clientConnected(client)) {
       clientConnected = true;
       if (terminal_ == nullptr) {
         terminal_ = new Terminal(client);
@@ -48,36 +54,40 @@ bool TelnetModule::executeTask() {
       client->print("\x1B[?25h");
       client->print("\xFF\xFB\x01");
       client->println("Starting Telnet Session.");
-      spiWire.wireGive();
       terminal_->banner();
       terminal_->prompt();
-      spiWire.wireTake();
       client->flush();
       spiWire.wireGive();
     }
   } else {
-    if (client->connected()) {
+    if (client && ::clientConnected(client)) {
       spiWire.wireTake();
       terminal_->loop();
-      client->flush();
+      if (client) client->flush();
       spiWire.wireGive();
+      if (!clientConnected && client) {
+        DBG_DEREGISTER(terminal_);
+        clientClose(client);
+        client = nullptr;
+      }
     } else {
       clientConnected = false;
       DBG_DEREGISTER(terminal_);
-      spiWire.wireTake();
-      client->stop();
-      spiWire.wireGive();
+      if (client) {
+        clientClose(client);
+        client = nullptr;
+      }
     }
   }
   return true;
 }
 
 void TelnetModule::closeTelnet(OutputInterface* terminal) {
-  if (terminal == terminal_) {
+  if (terminal && terminal == terminal_) {
     terminal->println(INFO, "Closing Telnet Session.");
-    client->flush();
-    client->stop();
-  } else {
+    if (client) client->flush();
+    clientConnected = false;
+  } else if (terminal) {
     terminal->println(ERROR, "Not supported on this terminal.");
     terminal->prompt();
   }

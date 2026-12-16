@@ -169,10 +169,15 @@ bool MessageBuffer::empty() {
 }
 
 bool MessageBuffer::push(void* element) {
+  if (!element || memError || sizeOfElement == 0) {
+    queueError = true;
+    return false;
+  }
   if (!full()) {
     unsigned long byteSent = xMessageBufferSend(xMessageBuffer, element, sizeOfElement, portMAX_DELAY);
-    queueError |= (byteSent == sizeOfElement);
-    return queueError;
+    bool ok = (byteSent == sizeOfElement);
+    queueError = !ok;
+    return ok;
   } else {
     queueError = true;
     return false;
@@ -180,10 +185,15 @@ bool MessageBuffer::push(void* element) {
 }
 
 bool MessageBuffer::pop(void* element) {
+  if (!element || memError || sizeOfElement == 0) {
+    queueError = true;
+    return false;
+  }
   if (!empty()) {
     unsigned long byteRx = xMessageBufferReceive(xMessageBuffer, element, sizeOfElement, portMAX_DELAY);
-    queueError |= (byteRx = sizeOfElement);
-    return queueError;
+    bool ok = (byteRx == sizeOfElement);
+    queueError = !ok;
+    return ok;
   } else {
     queueError = true;
     return false;

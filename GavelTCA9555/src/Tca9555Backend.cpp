@@ -17,6 +17,10 @@ void Tca9555Backend::setReservePins(BackendPinSetup* pinsetup) {}
 bool Tca9555Backend::start() {
   success_ = true;
   i2cWire.wireTake();
+  if (dev_ != nullptr) {
+    delete dev_;
+    dev_ = nullptr;
+  }
   dev_ = new TCA9555(addr_, i2cWire.getWire()); // assumes global WIRE
   if (dev_) {
     success_ &= dev_->begin();

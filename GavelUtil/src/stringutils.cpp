@@ -129,7 +129,8 @@ bool parseMacString(const char* macString, unsigned char* buffer) {
   strncpy(temp, macString, sizeof(temp) - 1);
   temp[sizeof(temp) - 1] = '\0';
 
-  char* token = strtok(temp, ":");
+  char* savePtr = nullptr;
+  char* token = strtok_r(temp, ":", &savePtr);
   int octetCount = 0;
 
   while (token != NULL) {
@@ -146,7 +147,7 @@ bool parseMacString(const char* macString, unsigned char* buffer) {
     if (octetCount >= 6) return 0; // guard overflow
     buffer[octetCount++] = (unsigned char) value;
 
-    token = strtok(NULL, ":"); // keep delimiter consistent
+    token = strtok_r(NULL, ":", &savePtr); // keep delimiter consistent
   }
 
   return (octetCount == 6); // MAC must have exactly 6 octets
@@ -160,30 +161,33 @@ char* getIPString(unsigned char* ip, char* buffer, int size) {
 }
 
 bool parseIPAddress(const char* ipString, unsigned char* buffer) {
-  if (!ipString || !buffer) return 0;
+  if (!ipString || !buffer) return false;
 
-  char temp[32];
-  strncpy(temp, ipString, sizeof(temp) - 1);
-  temp[sizeof(temp) - 1] = '\0';
+  unsigned char octets[4] = {0, 0, 0, 0};
+  const char* p = ipString;
 
-  char* token = strtok(temp, ".");
-  int octetCount = 0;
+  for (int octetCount = 0; octetCount < 4; ++octetCount) {
+    if (!isdigit((unsigned char) *p)) return false;
 
-  while (token != NULL) {
-    // Check if token is numeric
-    for (int i = 0; token[i] != '\0'; i++) {
-      if (!isdigit((unsigned char) token[i])) return 0;
+    int value = 0;
+    while (isdigit((unsigned char) *p)) {
+      value = value * 10 + (*p - '0');
+      if (value > 255) return false;
+      ++p;
     }
 
-    int value = atoi(token);
-    if (value < 0 || value > 255) return 0;
+    octets[octetCount] = (unsigned char) value;
 
-    buffer[octetCount++] = (unsigned char) value;
-
-    token = strtok(NULL, ".");
+    if (octetCount < 3) {
+      if (*p != '.') return false;
+      ++p;
+    } else {
+      if (*p != '\0') return false;
+    }
   }
 
-  return (octetCount == 4); // Must have exactly 4 octets
+  memcpy(buffer, octets, 4);
+  return true;
 }
 
 #define MAX_TIME_STRING 3

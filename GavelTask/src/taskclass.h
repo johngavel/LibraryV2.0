@@ -20,7 +20,10 @@ public:
   virtual bool executeTask() = 0;
   unsigned long getRefreshRate() { return getRefreshMicro(); };
   int getCore() { return core; };
-  void setCore(int __core) { core = __core; };
+  void setCore(int __core) {
+    if (__core < 0 || __core >= CPU_CORES) __core = 0;
+    core = __core;
+  };
   AvgStopWatch* getExecutionTime() { return &execution; };
   bool runTask(bool __run) {
     run = __run;
@@ -36,6 +39,8 @@ protected:
 private:
   int core = 0;
   bool run = true;
+  bool initialized = false;
+  bool setupStatus = false;
 };
 
 #endif // __GAVEL_TASK_H

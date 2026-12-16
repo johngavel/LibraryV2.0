@@ -14,8 +14,11 @@ Watchdog::Watchdog(unsigned long timeout, unsigned long petCycle)
 static char resetReasonText[][24] = {"Unknown",  "Power On / Brownout", "Run pin",
                                      "Software", "Watchdog Timer",      "Debug reset"};
 static void printResetReason(OutputInterface* __terminal) {
+  if (!__terminal) return;
   unsigned char reason = rp2040.getResetReason();
-  __terminal->println(PASSED, "Reset Reason: ", resetReasonText[reason]);
+  const size_t count = sizeof(resetReasonText) / sizeof(resetReasonText[0]);
+  const char* text = (reason < count) ? resetReasonText[reason] : resetReasonText[0];
+  __terminal->println(PASSED, "Reset Reason: ", text);
 }
 
 bool Watchdog::setupTask(OutputInterface* __terminal) {
@@ -25,35 +28,34 @@ bool Watchdog::setupTask(OutputInterface* __terminal) {
     rp2040.wdt_begin(watchdogTimeout);
     setRefreshMilli(watchdogPetCycle);
     rp2040.wdt_reset();
+    if (monitorCore[0])
+      setCore(0);
+    else
+      setCore(1);
   } else {
     runTask(false);
-    terminal->println(WARNING, "Watchdog Pet in Disabled.");
+    if (terminal) terminal->println(WARNING, "Watchdog Pet in Disabled.");
   }
-  if (monitorCore[0]) setCore(0);
-  if (monitorCore[1]) setCore(1);
   return true;
 }
 
 bool Watchdog::executeTask() {
   int currentCore = rp2040.cpuid();
-  int nextCore = currentCore;
+  if (currentCore < 0 || currentCore >= CPU_CORES) return true;
 
-  if (currentCore != getCore() || !monitorCore[currentCore]) {
-    setRefreshMilli(0);
-    return true;
-  }
   setRefreshMilli(watchdogPetCycle);
-  if (monitorCore[currentCore]) rp2040.wdt_reset();
+  if (monitorCore[currentCore]) { rp2040.wdt_reset(); }
 
-  if ((currentCore == 0) && (monitorCore[1] == true))
-    nextCore = 1;
-  else if ((currentCore == 1) && (monitorCore[0] == true))
-    nextCore = 0;
-
-  setCore(nextCore);
+  if (monitorCore[0] && monitorCore[1]) {
+    setCore((currentCore == 0) ? 1 : 0);
+  } else if (monitorCore[0]) {
+    setCore(0);
+  } else if (monitorCore[1]) {
+    setCore(1);
+  }
   return true;
 }
 
 void Watchdog::monitor(unsigned long core, bool monitor) {
-  monitorCore[core] = monitor;
+  if (core < CPU_CORES) monitorCore[core] = monitor;
 }

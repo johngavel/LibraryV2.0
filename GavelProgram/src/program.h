@@ -65,15 +65,7 @@ public:
     terminal->println(INFO, sb.c_str());
   }
 
-  virtual void updateExternal() override {
-    if (memory.data.ProgramNumber != ProgramInfo::ProgramNumber) {
-      conflict = true;
-    } else {
-      conflict = false;
-    }
-    initMemory();
-    setInternal(true);
-  }
+  virtual void updateExternal() override { conflict = (memory.data.ProgramNumber != ProgramInfo::ProgramNumber); }
 
   bool getConflict() { return conflict; };
 

@@ -378,15 +378,28 @@ export class UpgradeButton extends NavButton {
           throw new Error(`Upload failed: HTTP ${respUpload.status} ${respUpload.statusText}${text ? ` — ${text}` : ''}`);
         }
 
-        // Apply/upgrade command (POST, no headers)
+        // Apply/upgrade command (POST, no headers).
+        // The device reboots immediately and may drop the connection without an HTTP response.
         this._setBusy(true, 'Applying…');
-        const respUpgrade = await fetch(this.upgradeUrl, {
-          method: 'POST'
-        });
+        const controller = new AbortController();
+        const abortTimer = setTimeout(() => controller.abort(), 3000);
+        try {
+          const respUpgrade = await fetch(this.upgradeUrl, {
+            method: 'POST',
+            signal: controller.signal
+          });
 
-        if (!respUpgrade.ok) {
-          const text = await this._safeText(respUpgrade);
-          throw new Error(`Upgrade failed: HTTP ${respUpgrade.status} ${respUpgrade.statusText}${text ? ` — ${text}` : ''}`);
+          if (!respUpgrade.ok) {
+            const text = await this._safeText(respUpgrade);
+            throw new Error(`Upgrade failed: HTTP ${respUpgrade.status} ${respUpgrade.statusText}${text ? ` — ${text}` : ''}`);
+          }
+        } catch (upgradeErr) {
+          // Connection reset or timeout is expected when the device reboots to apply firmware.
+          if (upgradeErr?.name !== 'AbortError' && upgradeErr?.name !== 'TypeError') {
+            throw upgradeErr;
+          }
+        } finally {
+          clearTimeout(abortTimer);
         }
 
         // Optional redirect after short delay

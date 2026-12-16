@@ -22,9 +22,10 @@ public:
   HardwareList() : count_(0) {}
 
   // Add-only, non-owning
+  static constexpr unsigned int MAX_HARDWARE = 16;
   bool add(Hardware* hw) {
     if (!hw) return false;
-    if (count_ >= 10) return false; // full
+    if (count_ >= MAX_HARDWARE) return false; // full
     items_[count_++] = hw;
     return true;
   }
@@ -32,7 +33,7 @@ public:
   // Read-only inspection
   unsigned int size() const noexcept { return count_; }
   bool empty() const noexcept { return count_ == 0; }
-  bool full() const noexcept { return count_ == 10; }
+  bool full() const noexcept { return count_ >= MAX_HARDWARE; }
 
   // Direct indexed access (non-owning)
   Hardware* operator[](unsigned int index) const {
@@ -56,8 +57,8 @@ public:
   virtual bool parseJson(JsonDocument& doc) override { return false; };
 
 private:
-  Hardware* items_[10]; // non-owning pointers
-  unsigned int count_;  // number of active items
+  Hardware* items_[MAX_HARDWARE]; // non-owning pointers
+  unsigned int count_;            // number of active items
 };
 
 #endif // __GAVEL_HARDWARE_H

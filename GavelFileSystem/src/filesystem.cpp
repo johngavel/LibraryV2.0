@@ -123,7 +123,7 @@ bool FileSystem::deleteFile(const char* path) {
 DirectoryStat FileSystem::printDirectory(OutputInterface* terminal, DigitalDirectory* dir, bool recursive) {
   DirectoryStat total;
   StringBuilder sb;
-  ClassicQueue queue(10, 32);
+  ClassicQueue queue(MAX_FILES, sizeof(DigitalDirectory*));
   if (dir == nullptr) return total;
   dir->rewindDirectory();
   sb + "Directory: " + dir->name();
@@ -142,7 +142,8 @@ DirectoryStat FileSystem::printDirectory(OutputInterface* terminal, DigitalDirec
       total.files++;
       total.size += file->size();
       char filedesc[100];
-      strncpy(filedesc, file->name(), sizeof(filedesc));
+      strncpy(filedesc, file->name(), sizeof(filedesc) - 1);
+      filedesc[sizeof(filedesc) - 1] = '\0';
       terminal->print(INFO, tab(22, filedesc, sizeof(filedesc)));
       numToA(file->size(), filedesc, sizeof(filedesc));
       terminal->print(INFO, tab(8, filedesc, sizeof(filedesc)));
@@ -158,7 +159,7 @@ DirectoryStat FileSystem::printDirectory(OutputInterface* terminal, DigitalDirec
       sb + "<DIR>  " + directory->name();
       terminal->println(INFO, sb.c_str());
       sb.clear();
-      queue.push((void*) directory->name());
+      if (recursive && !queue.push(&directory)) { terminal->println(ERROR, "Too many subdirectories to recurse"); }
       total.directories++;
     }
     base = dir->getNextFile();
@@ -166,7 +167,8 @@ DirectoryStat FileSystem::printDirectory(OutputInterface* terminal, DigitalDirec
   dir->rewindDirectory();
   sb + "   " + total.files + " File(s)";
   char tmpBuf[80];
-  strncpy(tmpBuf, sb.c_str(), sizeof(tmpBuf));
+  strncpy(tmpBuf, sb.c_str(), sizeof(tmpBuf) - 1);
+  tmpBuf[sizeof(tmpBuf) - 1] = '\0';
   tab(22, tmpBuf, sizeof(tmpBuf));
   terminal->print(INFO, tmpBuf);
   sb.clear();
@@ -177,7 +179,8 @@ DirectoryStat FileSystem::printDirectory(OutputInterface* terminal, DigitalDirec
 
   if (recursive) {
     for (unsigned long i = 0; i < queue.count(); i++) {
-      total += printDirectory(terminal, dir->getDirectory((char*) queue.get(i)), recursive);
+      DigitalDirectory* subDir = nullptr;
+      if (queue.get(i, &subDir) && subDir != nullptr) { total += printDirectory(terminal, subDir, recursive); }
     }
   }
   return total;
@@ -202,7 +205,8 @@ void FileSystem::directory(OutputInterface* terminal) {
     terminal->println(PASSED, "Total: ");
     sb + "  " + total.directories + " Dir(s)";
     sb + "  " + total.files + " File(s)  ";
-    strncpy(tmpBuf, sb.c_str(), sizeof(tmpBuf));
+    strncpy(tmpBuf, sb.c_str(), sizeof(tmpBuf) - 1);
+    tmpBuf[sizeof(tmpBuf) - 1] = '\0';
     terminal->print(INFO, tmpBuf);
     sb.clear();
     sb + total.size;
@@ -315,7 +319,8 @@ void FileSystem::changedir(OutputInterface* terminal) {
 
   // Tokenize on '/' (skip empty tokens caused by leading/trailing/multiple '/')
   DigitalDirectory* resolved = start;
-  char* token = strtok(pathBuf, "/");
+  char* savePtr = nullptr;
+  char* token = strtok_r(pathBuf, "/", &savePtr);
 
   while (token != nullptr) {
     // Handle current-directory and empty segments
@@ -345,7 +350,7 @@ void FileSystem::changedir(OutputInterface* terminal) {
       resolved = next;
     }
 
-    token = strtok(nullptr, "/");
+    token = strtok_r(nullptr, "/", &savePtr);
   }
 
   // Success: update context atomically

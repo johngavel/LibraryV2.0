@@ -18,6 +18,8 @@ public:
         return &client[i];
       }
     }
+    if (__client.connected()) __client.stop();
+    errorClient.stop();
     return (&errorClient);
   }
 

@@ -29,7 +29,7 @@ public:
 private:
   unsigned char addr_;
   TCA9555* dev_;
-  bool success_;
+  bool success_ = false;
 };
 
 #endif // __GAVEL_GPIO_EXTERNAL_BACKEND_H

@@ -161,14 +161,26 @@ export class RebootButton extends NavButton {
     this._button.textContent = 'Rebooting…';
 
     try {
-      const resp = await fetch(this.endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-      });
+      const controller = new AbortController();
+      const abortTimer = setTimeout(() => controller.abort(), 3000);
+      try {
+        const resp = await fetch(this.endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          signal: controller.signal
+        });
 
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      } catch (rebootErr) {
+        // Connection reset or timeout is expected when the device reboots immediately.
+        if (rebootErr?.name !== 'AbortError' && rebootErr?.name !== 'TypeError') {
+          throw rebootErr;
+        }
+      } finally {
+        clearTimeout(abortTimer);
+      }
 
       // Redirect after delay
       setTimeout(() => {

@@ -2,6 +2,7 @@
 
 #include "stringutils.h"
 
+#include <cstdint>
 #include <cstring>
 
 StringBuilder& StringBuilder::operator=(StringBuilder& sb) {
@@ -258,7 +259,10 @@ StringBuilder& StringBuilder::append_raw(const char* s) noexcept {
   if (!s) return *this;
 
   // Handle overlap (s points into our current buffer)
-  if (s >= buffer_ && s <= buffer_ + size_) {
+  const std::uintptr_t addr = reinterpret_cast<std::uintptr_t>(s);
+  const std::uintptr_t begin = reinterpret_cast<std::uintptr_t>(buffer_);
+  const std::uintptr_t end = reinterpret_cast<std::uintptr_t>(buffer_ + size_);
+  if (addr >= begin && addr <= end) {
     const int offset = static_cast<int>(s - buffer_);
     const int tail = size_ - offset; // chars from s to '\0' (exclusive)
     char temp[STRINGBUILDER_MAX];

@@ -22,7 +22,9 @@ public:
 private:
   Terminal* terminalSerial1 = nullptr;
   Terminal* terminalUSB = nullptr;
-  int txPin, rxPin;
+  int txPin = -1;
+  int rxPin = -1;
+  bool serial1Configured = false;
 };
 
 #endif // __GAVEL_SERIAL_H

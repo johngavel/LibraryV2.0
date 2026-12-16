@@ -32,7 +32,7 @@ private:
   void readEEPROM();
   void writeEEPROM();
   byte readEEPROMbyte(unsigned long address);
-  void writeEEPROMbyte(unsigned long address, byte value);
+  bool writeEEPROMbyte(unsigned long address, byte value);
   I2C_eeprom* i2c_eeprom = nullptr;
   ClassicQueue dataList = ClassicQueue(MAX_DATA_SEGMENTS, sizeof(IMemory*));
   unsigned long memorySize = 0;

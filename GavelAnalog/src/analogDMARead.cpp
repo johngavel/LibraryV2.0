@@ -78,10 +78,11 @@ void AnalogDmaRead::startSample() {
   );
   adc_run(true);
   buffer[currentBuffer].timestamp = micros();
-  currentBuffer = (currentBuffer + 1) % CAPTURE_PINS;
+  currentBuffer = (currentBuffer + 1) % DMA_BUFFERS;
 }
 
 void AnalogDmaRead::analyseBuffer() {
+  if (!hasPreviousCapture || currentBuffer == lastBuffer) return;
   analysisTime.start();
   if (transfer != nullptr) transfer->processCapture(&buffer[currentBuffer]);
   memset(buffer[currentBuffer].capture_buf, 0, CAPTURE_BUFFER_SIZE);
@@ -92,13 +93,15 @@ void AnalogDmaRead::finishSample() {
   dma_channel_wait_for_finish_blocking(dma_chan);
   dma_channel_cleanup(dma_chan);
   dma_channel_unclaim(dma_chan);
+  hasPreviousCapture = true;
 }
 
 bool AnalogDmaRead::setupTask(OutputInterface* __terminal) {
   setRefreshMicro(FULL_SAMPLE_TIME);
   currentBuffer = 0;
   lastBuffer = 0;
-  for (int i = 0; i < CAPTURE_PINS; i++) {
+  hasPreviousCapture = false;
+  for (int i = 0; i < DMA_BUFFERS; i++) {
     memset(buffer[i].capture_buf, 0, CAPTURE_BUFFER_SIZE);
     buffer[i].sampleTime_us = SAMPLE_TIME_US * CAPTURE_PINS;
   }

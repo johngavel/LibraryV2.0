@@ -1,6 +1,7 @@
 #include "serialport.h"
 
 #include <GavelUtil.h>
+#include <new>
 
 SerialPort::SerialPort() : Task("SerialPort") {};
 
@@ -12,7 +13,7 @@ bool SerialPort::setupTask(OutputInterface* __terminal) {
 }
 
 void SerialPort::reservePins(BackendPinSetup* pinsetup) {
-  if ((terminalSerial1 != nullptr) && (pinsetup != nullptr)) {
+  if (serial1Configured && (terminalSerial1 != nullptr) && (pinsetup != nullptr) && txPin >= 0 && rxPin >= 0) {
     pinsetup->addReservePin(GPIO_DEVICE_CPU_BOARD, txPin, "TTY Serial1 TX");
     pinsetup->addReservePin(GPIO_DEVICE_CPU_BOARD, rxPin, "TTY Serial1 RX");
   }
@@ -27,21 +28,26 @@ bool SerialPort::executeTask() {
 void SerialPort::configureSerial1(int __txPin, int __rxPin) {
   txPin = __txPin;
   rxPin = __rxPin;
+  serial1Configured = true;
   Serial1.setRX(__rxPin);
   Serial1.setTX(__txPin);
   Serial1.begin(115200);
-  terminalSerial1 = new Terminal(&Serial1);
-  terminalSerial1->setup();
-  terminalSerial1->setColor(true);
-  terminalSerial1->setTerminalName("TTY Serial Port 1");
+  if (terminalSerial1 == nullptr) { terminalSerial1 = new (std::nothrow) Terminal(&Serial1); }
+  if (terminalSerial1 != nullptr) {
+    terminalSerial1->setup();
+    terminalSerial1->setColor(true);
+    terminalSerial1->setTerminalName("TTY Serial Port 1");
+  }
 }
 
 void SerialPort::configureUSBSerial() {
   Serial.begin();
-  terminalUSB = new Terminal(&Serial);
-  terminalUSB->setup();
-  terminalUSB->setColor(true);
-  terminalUSB->setTerminalName("USB Serial Port");
+  if (terminalUSB == nullptr) { terminalUSB = new (std::nothrow) Terminal(&Serial); }
+  if (terminalUSB != nullptr) {
+    terminalUSB->setup();
+    terminalUSB->setColor(true);
+    terminalUSB->setTerminalName("USB Serial Port");
+  }
 }
 
 OutputInterface* SerialPort::getMainSerialPort() {

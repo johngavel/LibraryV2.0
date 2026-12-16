@@ -9,7 +9,9 @@ Screen::Screen()
     : Task("Screen"),
       Hardware("Screen"),
       display(Adafruit_SSD1306(SCREEN_WIDTH, SCREEN_HEIGHT, i2cWire.getWire(), OLED_RESET)),
-      refreshScreen(nullptr) {}
+      refreshScreen(nullptr),
+      splashScreen(JAXSON),
+      splashCaption("") {}
 
 void Screen::addCmd(TerminalCommand* __termCmd) {
   if (__termCmd)
@@ -86,7 +88,7 @@ void Screen::setCaption(String caption) {
   int center = (21 - captionString.length()) / 2;
   for (int i = 0; i < center; i++) display.print(" ");
   display.print(captionString);
-  for (int i = (center + captionString.length()); i <= 21; i++) display.print(" ");
+  for (int i = (center + captionString.length()); i < 21; i++) display.print(" ");
   i2cWire.wireGive();
 }
 
@@ -102,7 +104,8 @@ void Screen::setScreen(BITMAP bitmap) {
 
 bool Screen::executeTask() {
   if (refreshScreen != nullptr) {
-    setRefreshMilli(refreshScreen->refresh);
+    unsigned long ms = (refreshScreen->refresh == 0) ? 1 : refreshScreen->refresh;
+    setRefreshMilli(ms);
     refreshScreen->screen();
   }
   return true;

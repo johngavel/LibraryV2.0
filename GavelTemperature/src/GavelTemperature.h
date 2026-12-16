@@ -30,6 +30,10 @@ public:
         pin(0) {
     memory.data.drift = 0;
   };
+  ~Temperature() {
+    delete dht;
+    dht = nullptr;
+  }
   // Virtual Task Methods
   virtual void addCmd(TerminalCommand* __termCmd) override;
   virtual void reservePins(BackendPinSetup* pinsetup) override;

@@ -108,6 +108,10 @@ public:
 
   // --- Iteration over the two aliases ---
   virtual DigitalBase* getNextFile() override {
+    if (_cursor > 0 && _cursor <= _count) {
+      AliasFile* prev = _aliases[_cursor - 1];
+      if (prev && prev->isOpen()) prev->close();
+    }
     if (_cursor < _count) {
       AliasFile* f = _aliases[_cursor++];
       if (f && !f->isOpen()) f->open(READ_MODE); // ensure readable for listings
@@ -116,7 +120,12 @@ public:
     return nullptr;
   }
 
-  virtual void rewindDirectory() override { _cursor = 0; }
+  virtual void rewindDirectory() override {
+    for (int i = 0; i < _count; ++i) {
+      if (_aliases[i] && _aliases[i]->isOpen()) _aliases[i]->close();
+    }
+    _cursor = 0;
+  }
 
   // --- DigitalBase ---
   virtual const char* name() const override { return _display.c_str(); }
@@ -126,11 +135,11 @@ public:
   } // directory: no-op
 
   virtual DigitalFile* open(const char* name, FileMode mode = READ_MODE) override {
+    if (!name) return nullptr;
     AliasFile* f = findAlias(String(name));
     if (!f) return nullptr;
-    if (!f->isOpen()) {
-      if (!f->open(mode)) return nullptr;
-    }
+    if (f->isOpen()) f->close();
+    if (!f->open(mode)) return nullptr;
     return f;
   }
 

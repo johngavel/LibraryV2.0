@@ -28,6 +28,7 @@ bool TaskManager::setupTask(OutputInterface* terminal) {
   }
   for (unsigned long i = 0; i < queue.count(); i++) {
     Task* t = getTask(i);
+    if (!t) continue;
     setupValue = t->setup(terminal);
     returnValue &= setupValue;
     t->addCmd(TERM_CMD);
@@ -41,7 +42,7 @@ bool TaskManager::setupTask(OutputInterface* terminal) {
     }
   }
   Task* t_ptr = this;
-  queue.push(&t_ptr);
+  if (!queue.push(&t_ptr)) returnValue = false;
   addCmd(TERM_CMD);
 
   setupIdle();
@@ -73,11 +74,12 @@ bool TaskManager::executeTask() {
   unsigned long timeToIdle = 100;
   bool returnValue = true;
   bool loopValue = false;
-  setCore(rp2040.cpuid());
   int running_core = rp2040.cpuid();
+  if (running_core < 0 || running_core >= CPU_CORES) running_core = 0;
+  setCore(running_core);
   for (unsigned long i = 0; i < queue.count(); i++) {
     Task* t = getTask(i);
-    if (t->runTask() && (taskID().checkId(t->getId()))) {
+    if (t && t->runTask() && (taskID().checkId(t->getId()))) {
       if (t->getCore() == running_core) {
         loopValue = t->loop();
         returnValue &= loopValue;
@@ -96,10 +98,12 @@ void TaskManager::addCmd(TerminalCommand* __termCmd) {
                       [this](TerminalLibrary::OutputInterface* terminal) { system(terminal); });
 }
 
-void TaskManager::add(Task* task) {
+bool TaskManager::add(Task* task) {
+  if (!task) return false;
   lock.take();
-  queue.push(&task);
+  bool pushed = queue.push(&task);
   lock.give();
+  return pushed;
 }
 
 Task* TaskManager::getTask(unsigned long index) {
@@ -134,7 +138,7 @@ void TaskManager::system(OutputInterface* terminal) {
   table.addColumn(Cyan, "% CPU", 8);
   table.printHeader();
   for (unsigned long i = 0; i < queue.count(); i++) {
-    queue.get(i, &task);
+    if (!queue.get(i, &task) || task == nullptr) continue;
     if (verbose || (!idleID().checkId(task->getId()))) {
       StringBuilder id;
       StringBuilder name;
@@ -156,13 +160,14 @@ void TaskManager::system(OutputInterface* terminal) {
         lowString = (low / 1000.0);
         double rate = task->getRefreshRate();
         rateString = (rate / 1000);
-        double timePerSec = 1000000.0 / rate;
+        double timePerSec = (rate > 0.0) ? (1000000.0 / rate) : 0.0;
         double timeTakenPerSec = timePerSec * time;
         percentString = timeTakenPerSec / 1000000.0 * 100;
         percentString + "%";
         if (!systemID().checkId(task->getId())) {
-          coreString = task->getCore();
-          coreUtil[task->getCore()] += timeTakenPerSec;
+          int taskCore = task->getCore();
+          coreString = taskCore;
+          if (taskCore >= 0 && taskCore < CPU_CORES) coreUtil[taskCore] += timeTakenPerSec;
         }
       }
       table.printData(id.c_str(), coreString.c_str(), name.c_str(), timeString.c_str(), highString.c_str(),
@@ -184,6 +189,6 @@ void TaskManager::setupIdle() {
     idleTask[i].setCore(i);
     idleTask[i].setup(terminal);
     Task* t_ptr = &idleTask[i];
-    queue.push(&t_ptr);
+    if (!queue.push(&t_ptr) && terminal) { terminal->println(ERROR, "Failed to enqueue idle task"); }
   }
 }

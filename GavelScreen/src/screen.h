@@ -52,8 +52,9 @@ public:
   virtual bool executeTask() override;
 
   void setRefreshScreen(RefreshScreen* __refreshScreen, unsigned long __refresh) {
+    if (__refreshScreen == nullptr) return;
     refreshScreen = __refreshScreen;
-    refreshScreen->refresh = __refresh;
+    refreshScreen->refresh = (__refresh == 0) ? 1 : __refresh;
     refreshScreen->setScreen(this);
   };
   virtual void setScreen(String line1 = "", String line2 = "", String line3 = "", String line4 = "", String line5 = "",
@@ -80,11 +81,11 @@ private:
 
   Mutex screenAccess;
 
-  RefreshScreen* refreshScreen;
+  RefreshScreen* refreshScreen = nullptr;
   void bitmap(OutputInterface* terminal);
   bool hardwareStatus = false;
-  BITMAP splashScreen;
-  String splashCaption;
+  BITMAP splashScreen = JAXSON;
+  String splashCaption = "";
 };
 
 #endif // __GAVEL_SCREEN_CLASS_H

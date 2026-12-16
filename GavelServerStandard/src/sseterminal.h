@@ -10,17 +10,26 @@ void setupTerminalAPI(ArrayDirectory* dir, TaskManager* taskManager);
 class SSECmd : public DynamicFile {
 public:
   SSECmd()
-      : DynamicFile("terminal_command.json", READ_WRITE, _fileBuffer, sizeof(_fileBuffer)),
-        _stream(_buffer, sizeof(_buffer)) {};
+      : DynamicFile("terminal_command.json", READ_WRITE, _fileBuffer, sizeof(_fileBuffer) - 1),
+        _stream(_buffer, sizeof(_buffer)) {
+    memset(_fileBuffer, 0, sizeof(_fileBuffer));
+  };
   virtual bool createReadData() override { return true; };
 
   virtual bool parseWriteData() override {
+    _fileBuffer[sizeof(_fileBuffer) - 1] = '\0';
+    size_t len = strnlen(_fileBuffer, sizeof(_fileBuffer) - 1);
+    if (len == 0) return false;
+
     JsonDocument doc;
-    DeserializationError error = deserializeJson(doc, _fileBuffer);
+    DeserializationError error = deserializeJson(doc, _fileBuffer, len);
 
     if (error) return false;
 
-    const char* cmd = doc["command"];
+    if (!doc["command"].is<const char*>()) return false;
+    const char* cmd = doc["command"].as<const char*>();
+    if (cmd == nullptr) return false;
+
     _stream.println(cmd);
 
     return true;
@@ -72,41 +81,80 @@ public:
   Stream* stream() { return &_stream; };
 
   void sseBroadcastDataLines(const char* payload, unsigned int length) {
+    if (length > 0 && !payload) return;
+    size_t expected = 6 + (size_t) length + 1;
+    if (ringBuffer.space() < expected) {
+      _overflow = true;
+      ++_droppedEvents;
+      return;
+    }
     size_t w = 0;
     // Write "data: " + payload chunk + "\n" WITHOUT closing the event
-    // Choose a chunk size that fits comfortably (e.g., 200 bytes)
     w += write((const uint8_t*) "data: ", 6);     // "data: "
     w += write((const uint8_t*) payload, length); // payload bytes
     w += write((const uint8_t*) "\n", 1);         // end of data line
+    if (w != expected) {
+      _overflow = true;
+      ++_droppedEvents;
+    }
   };
 
   // Call this once when the logical message (line) is complete
   inline void endSseEvent() {
-    write((const uint8_t*) "\n", 1); // blank line to end event
+    if (write((const uint8_t*) "\n", 1) != 1) {
+      _overflow = true;
+      ++_droppedEvents;
+    }
   }
 
   void sseBroadcastEvent(const char* eventName, const char* payload) {
+    if (!eventName || !payload) return;
+    size_t eventLen = strlen(eventName);
+    size_t payloadLen = strlen(payload);
+    size_t expected = 7 + eventLen + 1 + 6 + payloadLen + 1 + 1;
+    if (ringBuffer.space() < expected) {
+      _overflow = true;
+      ++_droppedEvents;
+      return;
+    }
     size_t w = 0;
     // Emits a named event with one data line
     w += write((const uint8_t*) "event: ", 7); // "event: "
-    w += write((const uint8_t*) eventName, strlen(eventName));
-    w += write((const uint8_t*) "\n", 1);                  // end of data line
-    w += write((const uint8_t*) "data: ", 6);              // "data: "
-    w += write((const uint8_t*) payload, strlen(payload)); // "data: "
-    w += write((const uint8_t*) "\n", 1);                  // end of data line
-    endSseEvent();
+    w += write((const uint8_t*) eventName, eventLen);
+    w += write((const uint8_t*) "\n", 1); // end of data line
+    w += write((const uint8_t*) "data: ", 6);
+    w += write((const uint8_t*) payload, payloadLen);
+    w += write((const uint8_t*) "\n", 1); // end of data line
+    w += write((const uint8_t*) "\n", 1); // blank line to end event
+    if (w != expected) {
+      _overflow = true;
+      ++_droppedEvents;
+    }
+  }
+
+  bool hasOverflow() const { return _overflow; }
+  unsigned long droppedEvents() const { return _droppedEvents; }
+  void clearOverflow() {
+    _overflow = false;
+    _droppedEvents = 0;
   }
 
 private:
   unsigned char _buffer[16384];
   CharRingBuffer _stream;
+  bool _overflow = false;
+  unsigned long _droppedEvents = 0;
 };
 
 class SSETerminal : public Task {
 public:
   SSETerminal() : Task("SSETerminal"), terminal(command.stream(), event.stream()) {};
   void configure(const char* __promptString, void (*function)(OutputInterface*)) {
-    strncpy(promptString, __promptString, 20);
+    memset(promptString, 0, sizeof(promptString));
+    if (__promptString) {
+      strncpy(promptString, __promptString, sizeof(promptString) - 1);
+      promptString[sizeof(promptString) - 1] = '\0';
+    }
     bannerFunction = function;
   };
   virtual void addCmd(TerminalCommand* __termCmd) override {
@@ -128,10 +176,11 @@ public:
     return true;
   };
   virtual bool executeTask() override {
-    if (heartbeat.expired() && event.isOpen()) event.sseBroadcastEvent("heartbeat", "ping");
-
     terminal.loop();
-    event.createReadData();
+    if (event.isOpen()) {
+      if (heartbeat.expired()) event.sseBroadcastEvent("heartbeat", "ping");
+      event.createReadData();
+    }
     return true;
   };
   SSEEvent event;
@@ -141,7 +190,7 @@ public:
 private:
   Timer heartbeat;
   void (*bannerFunction)(OutputInterface*) = nullptr;
-  char promptString[20];
+  char promptString[20] = {0};
   void connectedCmd(OutputInterface* terminal) {
     terminal->setContext(0, nullptr);
     terminal->banner();

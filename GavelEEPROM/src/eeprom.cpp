@@ -39,7 +39,7 @@ void EEpromMemory::reservePins(BackendPinSetup* pinsetup) {
 
 bool EEpromMemory::setupTask(OutputInterface* __terminal) {
   StringBuilder sb;
-  unsigned int fullDataSize = memorySize / 8;
+  unsigned long fullDataSize = memorySize;
   terminal = __terminal;
 
   setRefreshMilli(500);
@@ -88,18 +88,32 @@ unsigned long EEpromMemory::getLength() {
 }
 
 byte EEpromMemory::readEEPROMbyte(unsigned long address) {
-  byte result = 0xFF;
-  result = i2c_eeprom->readByte(address);
-  return result;
+  if (i2c_eeprom == nullptr || address >= memorySize) return 0xFF;
+  return i2c_eeprom->readByte(address);
 }
 
-void EEpromMemory::writeEEPROMbyte(unsigned long address, byte value) {
-  if (i2c_eeprom->isConnected() && !i2c_eeprom->updateByteVerify(address, value)) {
-    StringBuilder sb;
-    sb + "Error in Writing EEPROM " + address + " = " + value;
-    if (terminal) terminal->println(ERROR, sb.c_str());
-    sb.clear();
+bool EEpromMemory::writeEEPROMbyte(unsigned long address, byte value) {
+  if (i2c_eeprom == nullptr || address >= memorySize) {
+    if (terminal) {
+      StringBuilder sb;
+      sb + "EEPROM address out of range: " + address + " / " + memorySize;
+      terminal->println(ERROR, sb.c_str());
+    }
+    return false;
   }
+  if (!i2c_eeprom->isConnected()) {
+    if (terminal) terminal->println(ERROR, "EEPROM not connected during write");
+    return false;
+  }
+  if (!i2c_eeprom->updateByteVerify(address, value)) {
+    if (terminal) {
+      StringBuilder sb;
+      sb + "Error in Writing EEPROM " + address + " = " + value;
+      terminal->println(ERROR, sb.c_str());
+    }
+    return false;
+  }
+  return true;
 }
 
 void EEpromMemory::readEEPROM() {
@@ -109,12 +123,19 @@ void EEpromMemory::readEEPROM() {
     for (unsigned long dataIndex = 0; dataIndex < dataList.count(); dataIndex++) {
       DataHeader dataHeader;
       IMemory* data = getData(dataIndex);
+      if (eepromIndex > memorySize || sizeof(DataHeader) > (memorySize - eepromIndex)) {
+        data->initMemory();
+        data->updateExternal();
+        if (terminal) terminal->println(ERROR, "EEPROM capacity exceeded while reading segment header");
+        break;
+      }
       for (unsigned long i = 0; i < sizeof(DataHeader); i++)
         dataHeader.memoryBuffer[i] = readEEPROMbyte(eepromIndex + i);
       eepromIndex += sizeof(DataHeader);
-      if ((dataHeader.dataStruct.id == data->getId()) && (dataHeader.dataStruct.size == data->size())) {
+      if ((dataHeader.dataStruct.id == data->getId()) && (dataHeader.dataStruct.size == data->size()) &&
+          (data->size() <= (memorySize - eepromIndex))) {
         for (unsigned long i = 0; i < data->size(); i++) (*data)[i] = readEEPROMbyte(eepromIndex + i);
-        data->updateExternal();
+        data->setInternal(false);
         eepromIndex += data->size();
       } else {
         StringBuilder sb;
@@ -124,9 +145,9 @@ void EEpromMemory::readEEPROM() {
         sb + "Size <" + dataHeader.dataStruct.size + "/" + data->size() + "> ";
         data->initMemory();
         data->updateExternal();
-        terminal->println(ERROR, sb.c_str());
-        if ((segmentSize == 0) || (segmentSize > (memorySize / 8))) { segmentSize = data->size(); }
-        eepromIndex = ((eepromIndex + segmentSize) > (memorySize / 8)) ? (memorySize / 8) : (eepromIndex + segmentSize);
+        if (terminal) terminal->println(ERROR, sb.c_str());
+        if ((segmentSize == 0) || (segmentSize > memorySize)) { segmentSize = data->size(); }
+        eepromIndex = (segmentSize > (memorySize - eepromIndex)) ? memorySize : (eepromIndex + segmentSize);
       }
     }
     i2cWire.wireGive();
@@ -146,13 +167,22 @@ void EEpromMemory::writeEEPROM() {
       DataHeader dataHeader;
       memset(dataHeader.memoryBuffer, 0, sizeof(DataHeader));
       IMemory* data = getData(dataIndex);
+      if (eepromIndex > memorySize || sizeof(DataHeader) > (memorySize - eepromIndex) ||
+          data->size() > (memorySize - eepromIndex - sizeof(DataHeader))) {
+        if (terminal) terminal->println(ERROR, "EEPROM capacity exceeded during write");
+        break;
+      }
       dataHeader.dataStruct.id = data->getId();
       dataHeader.dataStruct.size = data->size();
-      for (unsigned long i = 0; i < sizeof(DataHeader); i++)
-        writeEEPROMbyte(eepromIndex + i, dataHeader.memoryBuffer[i]);
+      bool writeOk = true;
+      for (unsigned long i = 0; i < sizeof(DataHeader); i++) {
+        if (!writeEEPROMbyte(eepromIndex + i, dataHeader.memoryBuffer[i])) writeOk = false;
+      }
       eepromIndex += sizeof(DataHeader);
-      for (unsigned long i = 0; i < data->size(); i++) writeEEPROMbyte(eepromIndex + i, (*data)[i]);
-      data->setInternal(false);
+      for (unsigned long i = 0; i < data->size(); i++) {
+        if (!writeEEPROMbyte(eepromIndex + i, (*data)[i])) writeOk = false;
+      }
+      if (writeOk) data->setInternal(false);
       eepromIndex += data->size();
     }
     i2cWire.wireGive();
@@ -175,7 +205,7 @@ void EEpromMemory::wipe(OutputInterface* terminal) {
 
 void EEpromMemory::mem(OutputInterface* terminal) {
   StringBuilder sb;
-  sb + "EEPROM Size: " + getLength() + "/" + (getMemorySize() / 8) + " bytes.";
+  sb + "EEPROM Size: " + getLength() + "/" + getMemorySize() + " bytes.";
   terminal->println(INFO, sb.c_str());
   sb.clear();
   if (dataList.count() != 0) {
@@ -213,40 +243,40 @@ static void hexLine(char* string, unsigned long stringSize, unsigned char* value
 static void printHexLine(OutputInterface* terminal, unsigned char* buffer, unsigned long lineNumber,
                          unsigned long count) {
   char string[80];
-  StringBuilder sb;
+  char addrPrefix[16];
 
-  // CHANGED: use 'count' instead of always BYTES_PER_LINE
   hexLine(string, sizeof(string), buffer, count);
-
-  char hexLineNumber[4];
-  hexByteString(lineNumber, hexLineNumber, sizeof(hexLineNumber)); // kept as-is per "minimal"
-  sb + "0x" + hexLineNumber + ": ";
-  terminal->print(HELP, sb.c_str());
+  snprintf(addrPrefix, sizeof(addrPrefix), "0x%04lX: ", lineNumber);
+  terminal->print(HELP, addrPrefix);
   terminal->println(INFO, string);
 }
 
-static unsigned char buffer[4096];
 void EEpromMemory::raw(OutputInterface* terminal) {
   StringBuilder sb;
-  memset(buffer, 0, 4096);
-  unsigned long lines = (dataSize / BYTES_PER_LINE);
-  unsigned long remainder = (dataSize % BYTES_PER_LINE);
+  unsigned long dumpSize = (dataSize > memorySize) ? memorySize : dataSize;
+  unsigned long lines = (dumpSize / BYTES_PER_LINE);
+  unsigned long remainder = (dumpSize % BYTES_PER_LINE);
 
   terminal->println(HELP, "EEPROM Raw Contents");
-  sb + dataSize;
+  sb + dumpSize;
   terminal->println(HELP, "Data Size: ", sb.c_str());
 
-  i2cWire.wireTake();
-  for (unsigned long i = 0; i < dataSize; i++) buffer[i] = readEEPROMbyte(i);
-  i2cWire.wireGive();
-
-  // Unchanged full lines, but pass the explicit count
+  unsigned char lineBuf[BYTES_PER_LINE];
   for (unsigned long i = 0; i < lines; i++) {
-    printHexLine(terminal, &buffer[i * BYTES_PER_LINE], i * BYTES_PER_LINE, BYTES_PER_LINE);
+    unsigned long baseAddr = i * BYTES_PER_LINE;
+    i2cWire.wireTake();
+    for (unsigned long j = 0; j < BYTES_PER_LINE; j++) { lineBuf[j] = readEEPROMbyte(baseAddr + j); }
+    i2cWire.wireGive();
+    printHexLine(terminal, lineBuf, baseAddr, BYTES_PER_LINE);
   }
 
-  // CHANGED: fix tail pointer and count
-  if (remainder > 0) { printHexLine(terminal, &buffer[lines * BYTES_PER_LINE], lines * BYTES_PER_LINE, remainder); }
+  if (remainder > 0) {
+    unsigned long baseAddr = lines * BYTES_PER_LINE;
+    i2cWire.wireTake();
+    for (unsigned long j = 0; j < remainder; j++) { lineBuf[j] = readEEPROMbyte(baseAddr + j); }
+    i2cWire.wireGive();
+    printHexLine(terminal, lineBuf, baseAddr, remainder);
+  }
 
   terminal->println();
   terminal->prompt();
@@ -296,10 +326,12 @@ JsonDocument EEpromMemory::createJson() {
 
 bool EEpromMemory::parseJson(JsonDocument& doc) {
   const unsigned long n = getNumberOfData();
+  if (n == 0) return true;
+  bool anyParsed = false;
   for (unsigned long i = 0; i < n; ++i) {
     auto* item = getData(i);
     if (!item) continue;
-    item->parseJson(doc);
+    if (item->parseJson(doc)) anyParsed = true;
   }
-  return true;
+  return anyParsed;
 }

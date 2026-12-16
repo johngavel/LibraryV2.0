@@ -25,15 +25,18 @@ public:
 
   bool addLibrary(unsigned int index) {
     if (index >= LIBRARY_COUNT) return false;
-    return licenseList.push((void*) &libraries[index]);
+    return addLibrary(libraries[index].name, libraries[index].version, libraries[index].license_name,
+                      libraries[index].link);
   }
 
   bool addLibrary(const char* name, const char* version, const char* license_name, const char* link) {
-    LibraryInfo info;
-    info.name = name;
-    info.version = version;
-    info.license_name = license_name;
-    info.link = link;
+    if (!name || !version || !license_name || !link) return false;
+    OwnedLibraryInfo info;
+    memset(&info, 0, sizeof(info));
+    strncpy(info.name, name, sizeof(info.name) - 1);
+    strncpy(info.version, version, sizeof(info.version) - 1);
+    strncpy(info.license_name, license_name, sizeof(info.license_name) - 1);
+    strncpy(info.link, link, sizeof(info.link) - 1);
     return licenseList.push((void*) &info);
   }
   /* JsonInterface Overrides */
@@ -43,7 +46,8 @@ public:
     // Make the top-level a JSON array and fill it from the C array
     JsonArray array = doc["library"].to<JsonArray>();
     for (unsigned long i = 0; i < licenseList.count(); i++) {
-      LibraryInfo* info = (LibraryInfo*) licenseList.get(i);
+      OwnedLibraryInfo* info = (OwnedLibraryInfo*) licenseList.get(i);
+      if (!info) continue;
       JsonObject object = array.add<JsonObject>();
       object["name"] = info->name;
       object["version"] = info->version;
@@ -55,7 +59,14 @@ public:
   virtual bool parseJson(JsonDocument& doc) override { return false; };
 
 private:
-  ClassicQueue licenseList = ClassicQueue(MAX_LIBRARIES, sizeof(LibraryInfo));
+  struct OwnedLibraryInfo {
+    char name[40];
+    char version[16];
+    char license_name[24];
+    char link[128];
+  };
+
+  ClassicQueue licenseList = ClassicQueue(MAX_LIBRARIES, sizeof(OwnedLibraryInfo));
 
   void libraryCmd(OutputInterface* terminal) {
     AsciiTable table(terminal);
@@ -65,8 +76,8 @@ private:
     table.addColumn(Yellow, "Version", 9);
     for (unsigned long i = 0; i < licenseList.count(); i++) {
       numToA(i + 1, numBuf, sizeof(numBuf));
-      LibraryInfo* info = (LibraryInfo*) licenseList.get(i);
-      table.printData(numBuf, info->name, info->version);
+      OwnedLibraryInfo* info = (OwnedLibraryInfo*) licenseList.get(i);
+      if (info) table.printData(numBuf, info->name, info->version);
     }
     table.printDone("All Libraries");
     terminal->prompt();
@@ -87,11 +98,13 @@ private:
       terminal->prompt();
       return;
     }
-    LibraryInfo* info = (LibraryInfo*) licenseList.get(index);
-    terminal->println(HELP, "Name: ", info->name);
-    terminal->println(HELP, "Version: ", info->version);
-    terminal->println(HELP, "LicenseName: ", info->license_name);
-    terminal->println(HELP, "Link: ", info->link);
+    OwnedLibraryInfo* info = (OwnedLibraryInfo*) licenseList.get(index);
+    if (info) {
+      terminal->println(HELP, "Name: ", info->name);
+      terminal->println(HELP, "Version: ", info->version);
+      terminal->println(HELP, "LicenseName: ", info->license_name);
+      terminal->println(HELP, "Link: ", info->link);
+    }
     terminal->println();
     terminal->prompt();
   };

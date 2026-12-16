@@ -100,6 +100,63 @@ void testUtils() {
   // Test trimWhitespace
   char wsbuf[20] = "  hello world  ";
   ASSERT_EQ_STR(trimWhitespace(wsbuf, 20), "hello world", "trimWhitespace basic");
+  char wsall[10] = "    ";
+  ASSERT_EQ_STR(trimWhitespace(wsall, 10), "", "trimWhitespace all spaces");
+  char wsempty[4] = "";
+  ASSERT_EQ_STR(trimWhitespace(wsempty, 4), "", "trimWhitespace empty");
+  assert(trimWhitespace(nullptr, 10) == nullptr);
+
+  // Test tab edge cases
+  char tabAligned[10] = "abcd";
+  ASSERT_EQ_STR(tab(4, tabAligned, 10), "abcd", "tab already aligned");
+  char tabTrunc[6] = "a";
+  ASSERT_EQ_STR(tab(8, tabTrunc, 6), "a    ", "tab truncated to buffer");
+
+  // Test isValidCString
+  assert(!isValidCString(nullptr, 10));
+  assert(isValidCString("abc", 4));
+  assert(isValidCString("abc", 10));
+  char unterminated[4] = {'a', 'b', 'c', 'd'};
+  assert(!isValidCString(unterminated, 4));
+
+  // Test safeCompare
+  assert(safeCompare("abc", "abc") == 0);
+  assert(safeCompare("abc", "abd") < 0);
+  assert(safeCompare("abd", "abc") > 0);
+  assert(safeCompare(nullptr, "abc") == INT_MAX);
+  assert(safeCompare("abc", nullptr) == INT_MIN);
+  assert(safeCompare("abcdef", "abcxyz", 3) == 0);
+  assert(safeCompare(nullptr, "abc", 3) == INT_MAX);
+  assert(safeCompare("abc", nullptr, 3) == INT_MIN);
+
+  // Test parseMacString
+  unsigned char parsedMac[6] = {0};
+  assert(parseMacString("00:1A:2B:3c:4d:5e", parsedMac));
+  assert(parsedMac[0] == 0x00 && parsedMac[1] == 0x1A && parsedMac[2] == 0x2B && parsedMac[3] == 0x3C &&
+         parsedMac[4] == 0x4D && parsedMac[5] == 0x5E);
+  assert(!parseMacString("00:1A:2B:3C:4D", parsedMac));
+  assert(!parseMacString("00:1A:2B:3C:4D:5E:6F", parsedMac));
+  assert(!parseMacString("00:1G:2B:3C:4D:5E", parsedMac));
+  assert(!parseMacString("100:1A:2B:3C:4D:5E", parsedMac));
+  assert(!parseMacString(nullptr, parsedMac));
+  assert(!parseMacString("00:1A:2B:3C:4D:5E", nullptr));
+
+  // Test parseIPAddress
+  unsigned char parsedIP[4] = {0};
+  assert(parseIPAddress("192.168.1.42", parsedIP));
+  assert(parsedIP[0] == 192 && parsedIP[1] == 168 && parsedIP[2] == 1 && parsedIP[3] == 42);
+  assert(parseIPAddress("0.0.0.0", parsedIP));
+  assert(parseIPAddress("255.255.255.255", parsedIP));
+  assert(!parseIPAddress("256.0.0.1", parsedIP));
+  assert(!parseIPAddress("192.168.1", parsedIP));
+  assert(!parseIPAddress("192.168.1.1.1", parsedIP));
+  assert(!parseIPAddress("192.168..1", parsedIP));
+  assert(!parseIPAddress("192.168.1.a", parsedIP));
+  assert(!parseIPAddress("192.168.1.1x", parsedIP));
+  assert(!parseIPAddress(nullptr, parsedIP));
+  assert(!parseIPAddress("192.168.1.1", nullptr));
+
+  printf("testUtils: PASS\n");
 }
 
 // Small helpers
@@ -303,6 +360,7 @@ int testNumToA() {
 
 int main() {
   testNumToA();
+  testUtils();
   testConstructors();
   testAssignment();
   testAppend();

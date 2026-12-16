@@ -36,6 +36,7 @@ void Scan::scani2c(OutputInterface* terminal) {
     i2cWire.wireGive();
 
     if (error == 0) {
+      ++nDevices;
       terminal->print(INFO, "I2C device found at address 0x");
       if (address < 16) terminal->print(INFO, "0");
       terminal->print(INFO, String(address, HEX));

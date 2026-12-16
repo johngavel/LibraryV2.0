@@ -85,7 +85,7 @@ void banner(OutputInterface* terminal) {
   terminal->println(INFO, " Mhz");
   int used = rp2040.getUsedHeap();
   int total = rp2040.getTotalHeap();
-  int percentage = (used * 100) / total;
+  int percentage = (total > 0) ? ((used * 100) / total) : 0;
   terminal->print(INFO, "RAM Memory Usage: ");
   terminal->print(INFO, numToA(used, buffer, sizeof(buffer)));
   terminal->print(INFO, "/");

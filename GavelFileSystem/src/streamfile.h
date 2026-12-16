@@ -4,12 +4,16 @@
 #include "filesystem.h"
 
 #include <GavelUtil.h>
+#include <new>
 
 class StreamFile : public DigitalFile {
 public:
   StreamFile(const char* name, FilePermission permission, unsigned int bufferSize)
-      : _bufSize(bufferSize), _buffer(new unsigned char[_bufSize]), ringBuffer(_buffer, _bufSize) {
-    strncpy(_name, name, sizeof(_name) - 1);
+      : _bufSize(bufferSize),
+        _buffer((bufferSize > 0) ? new (std::nothrow) unsigned char[bufferSize] : nullptr),
+        ringBuffer(_buffer, _buffer ? _bufSize : 0) {
+    if (!_buffer) _bufSize = 0;
+    strncpy(_name, name ? name : "", sizeof(_name) - 1);
     _name[sizeof(_name) - 1] = 0;
     setPermission(permission);
   };
@@ -33,12 +37,12 @@ public:
   // DigitalBase virtuals
   virtual const char* name() const override { return _name; };
   virtual bool open(FileMode mode = READ_MODE) override {
-    if (_isOpen) return false;
+    if (_isOpen || _buffer == nullptr || _bufSize == 0) return false;
     if ((mode == READ_MODE) && (_permission == WRITE_ONLY)) return false;
     if ((mode == WRITE_MODE) && (_permission == READ_ONLY)) return false;
     _mode = mode;
     _isOpen = true;
-    if (_mode == WRITE_MODE) ringBuffer.clear();
+    ringBuffer.clear();
     if (_mode == READ_MODE) createReadData();
     return true;
   };

@@ -4,9 +4,15 @@
 
 bool Task::setup(OutputInterface* __terminal) {
   bool returnValue = false;
-  terminal = __terminal;
   lock.take();
-  returnValue = setupTask(__terminal);
+  if (initialized) {
+    returnValue = setupStatus;
+  } else {
+    terminal = __terminal;
+    returnValue = setupTask(__terminal);
+    setupStatus = returnValue;
+    initialized = true;
+  }
   lock.give();
   return returnValue;
 };

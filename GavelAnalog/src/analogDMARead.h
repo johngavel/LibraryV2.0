@@ -8,9 +8,11 @@
 // Capture Pin 1 is GPIO27
 // Capture Pin 2 is GPIO28
 #define CAPTURE_PINS 2
+#define DMA_BUFFERS 2
 #define ROUND_ROBIN_MASK 0x03
 #define CAPTURE_DEPTH 5000
 #define CAPTURE_BUFFER_SIZE (CAPTURE_DEPTH * sizeof(uint16_t))
+static_assert(DMA_BUFFERS == 2, "Ping-pong DMA requires 2 buffers");
 
 typedef struct {
   unsigned long timestamp;
@@ -25,7 +27,7 @@ public:
 
 class AnalogDmaRead : public Task {
 public:
-  AnalogDmaRead() : Task("AnalogDmaRead") { memset(buffer, 0, CAPTURE_PINS * sizeof(ADC_BUFFER)); };
+  AnalogDmaRead() : Task("AnalogDmaRead") { memset(buffer, 0, sizeof(buffer)); };
   void setTransfer(TransferCapture* __transfer) { transfer = __transfer; };
   virtual void addCmd(TerminalCommand* __termCmd) override {};
   virtual void reservePins(BackendPinSetup* pinsetup) override {};
@@ -42,9 +44,10 @@ private:
   void startSample();
   void analyseBuffer();
   void finishSample();
-  ADC_BUFFER buffer[CAPTURE_PINS];
+  ADC_BUFFER buffer[DMA_BUFFERS];
   int currentBuffer = 0;
   int lastBuffer = 0;
+  bool hasPreviousCapture = false;
   dma_channel_config cfg;
   uint dma_chan;
   TransferCapture* transfer = nullptr;

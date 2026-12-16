@@ -9,11 +9,11 @@ HttpMethod StringToHttpMethod(const char* methodStr) {
   if (methodStr == NULL) return HTTP_NONE; // Default or handle error
 
   if (safeCompare(methodStr, "GET") == 0) return HTTP_GET;
+  if (safeCompare(methodStr, "HEAD") == 0) return HTTP_HEAD;
   if (safeCompare(methodStr, "POST") == 0) return HTTP_POST;
   // if (safeCompare(methodStr, "PUT") == 0) return HTTP_PUT;
   // if (safeCompare(methodStr, "DELETE") == 0) return HTTP_DELETE;
   // if (safeCompare(methodStr, "PATCH") == 0) return HTTP_PATCH;
-  // if (safeCompare(methodStr, "HEAD") == 0) return HTTP_HEAD;
   // if (safeCompare(methodStr, "OPTIONS") == 0) return HTTP_OPTIONS;
   // if (safeCompare(methodStr, "CONNECT") == 0) return HTTP_CONNECT;
   // if (safeCompare(methodStr, "TRACE") == 0) return HTTP_TRACE;
@@ -33,13 +33,16 @@ const char* statusText(int code) {
   case 403: return "Forbidden";
   case 404: return "Not Found";
   case 405: return "Method Not Allowed";
+  case 413: return "Payload Too Large";
+  case 414: return "URI Too Long";
   case 415: return "Unsupported Media Type";
+  case 431: return "Request Header Fields Too Large";
   case 500: return "Internal Server Error";
-  default: return "Uknown Status Code";
+  default: return "Unknown Status Code";
   }
 }
 
-// Case-sensitive endsWith helper for const char*
+// Case-insensitive endsWith helper for const char*
 static bool endsWith(const char* s, const char* suffix) {
   if (!s || !suffix) return false;
   unsigned int ls = strlen(s);
@@ -47,7 +50,7 @@ static bool endsWith(const char* s, const char* suffix) {
   if (lf > ls) return false;
   const char* a = s + (ls - lf);
   for (unsigned int i = 0; i < lf; ++i) {
-    if (a[i] != suffix[i]) return false;
+    if (tolower((unsigned char) a[i]) != tolower((unsigned char) suffix[i])) return false;
   }
   return true;
 }
@@ -69,7 +72,7 @@ const char* contentTypeFromPath(const char* path) {
   return "application/octet-stream";
 }
 
-void sendHttpHeader(Client* client, int code, const char* contentType, size_t contentLength, bool connectionClose,
+bool sendHttpHeader(Client* client, int code, const char* contentType, size_t contentLength, bool connectionClose,
                     bool sendContentLength) {
   // Build line-by-line to reduce heap churn
   char line[128];
@@ -78,13 +81,13 @@ void sendHttpHeader(Client* client, int code, const char* contentType, size_t co
 #ifdef DEBUG_SERVER
   DBG_PRINTLNS(line);
 #endif
-  if (n <= 0 || !clientWrite(client, line, (unsigned int) n)) return;
+  if (n <= 0 || !clientWrite(client, line, (unsigned int) n)) return false;
 
   n = snprintf(line, sizeof(line), "Content-Type: %s\r\n", contentType);
 #ifdef DEBUG_SERVER
   DBG_PRINTLNS(line);
 #endif
-  if (n <= 0 || !clientWrite(client, line, (unsigned int) n)) return;
+  if (n <= 0 || !clientWrite(client, line, (unsigned int) n)) return false;
 
   // Always send Content-Length (0 for no body)
   if (sendContentLength) {
@@ -92,23 +95,22 @@ void sendHttpHeader(Client* client, int code, const char* contentType, size_t co
 #ifdef DEBUG_SERVER
     DBG_PRINTLNS(line);
 #endif
-    if (n <= 0 || !clientWrite(client, line, (unsigned int) n)) return;
+    if (n <= 0 || !clientWrite(client, line, (unsigned int) n)) return false;
   }
 
   n = snprintf(line, sizeof(line), "Cache-Control: no-cache\r\n");
 #ifdef DEBUG_SERVER
   DBG_PRINTLNS(line);
 #endif
-  if (n <= 0 || !clientWrite(client, line, (unsigned int) n)) return;
+  if (n <= 0 || !clientWrite(client, line, (unsigned int) n)) return false;
 
   n = snprintf(line, sizeof(line), "Connection: %s\r\n", connectionClose ? "close" : "keep-alive");
 #ifdef DEBUG_SERVER
   DBG_PRINTLNS(line);
 #endif
-  if (n <= 0 || !clientWrite(client, line, (unsigned int) n)) return;
+  if (n <= 0 || !clientWrite(client, line, (unsigned int) n)) return false;
 
-  clientWrite(client, "\r\n", 2); // header terminator
-  return;
+  return clientWrite(client, "\r\n", 2); // header terminator
 }
 
 String normalizePath(const String& rawPath) {
@@ -116,7 +118,9 @@ String normalizePath(const String& rawPath) {
   int qpos = p.indexOf('?');
   if (qpos >= 0) p = p.substring(0, qpos);
   if (p == "/") return "/index.html";
-  if (p.indexOf("..") >= 0) return "/index.html"; // basic traversal protection
+  if (p.equals("..") || p.startsWith("../") || p.endsWith("/..") || p.indexOf("/../") >= 0 || p.indexOf('\\') >= 0) {
+    return "/index.html"; // segment-based traversal protection
+  }
   return p;
 }
 

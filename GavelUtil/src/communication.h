@@ -56,7 +56,7 @@ public:
   void* get(unsigned long index);
   unsigned long count();
   unsigned long highWaterMark() { return 0; };
-  bool error() { return (memError & queueError); };
+  bool error() { return (memError | queueError); };
   void clear() {};
 
 private:

@@ -9,7 +9,7 @@
 class TaskManager : public Task {
 public:
   TaskManager();
-  void add(Task* task);
+  bool add(Task* task);
   Task* getTask(unsigned long i);
   unsigned long getTaskCount();
   void addCmd(TerminalCommand* __termCmd) override;

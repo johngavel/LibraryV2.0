@@ -56,9 +56,8 @@ public:
   void sweepDisconnected() {
     for (size_t i = 0; i < CLIENT_FILE_POOL_CAPACITY; ++i) {
       if (slots[i].used) {
-        if (slots[i].connection.getClient() == nullptr || !slots[i].connection.getClient()->connected()) {
-          clearSlot(i);
-        }
+        Client* c = slots[i].connection.getClient();
+        if (c == nullptr || !clientConnected(c)) { clearSlot(i); }
       }
     }
   }
@@ -105,26 +104,17 @@ public:
     stale = staleCount();
   }
 
-  // Access a slot directly (read‑only).
-  ClientFileEntry* at(size_t idx) { return &slots[idx]; }
+  // Access a slot directly (read-only).
+  ClientFileEntry* at(size_t idx) { return (idx < CLIENT_FILE_POOL_CAPACITY) ? &slots[idx] : nullptr; }
 
 private:
   ClientFileEntry slots[CLIENT_FILE_POOL_CAPACITY];
 
   void clearSlot(size_t idx) {
+    if (idx >= CLIENT_FILE_POOL_CAPACITY) return;
     ClientFileEntry& e = slots[idx];
-
-    // Optional: gently stop the client if still connected.
-    if (e.connection.getClient()) { clientClose(e.connection.getClient()); }
-
-    // Optional: close the file if open (only if you own it).
-    if (e.connection.file) {
-      // Some cores allow `if (*e.file)` to test openness; `close()` is safe to call once.
-      e.connection.file->close();
-    }
-
-    e.connection.initialize();
     e.used = false;
+    e.connection.initialize();
   }
 };
 

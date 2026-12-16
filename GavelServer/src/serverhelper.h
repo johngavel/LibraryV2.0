@@ -10,10 +10,13 @@ typedef enum {
   BadRequestReturnCode = 400,
   NotFoundReturnCode = 404,
   NotAllowedReturnCode = 405,
+  PayloadTooLargeReturnCode = 413,
+  UriTooLongReturnCode = 414,
+  RequestHeaderFieldsTooLargeReturnCode = 431,
   ServerErrorReturnCode = 500
 } HttpReturnCode;
 
-typedef enum { HTTP_GET, HTTP_POST, HTTP_NONE, HTTP_UNKNOWN } HttpMethod;
+typedef enum { HTTP_GET, HTTP_HEAD, HTTP_POST, HTTP_NONE, HTTP_UNKNOWN } HttpMethod;
 
 /* =========================================================================
  * Enum of common HTTP Accept types + wildcards (compact)
@@ -84,7 +87,7 @@ AcceptType parseAcceptHeader(const String& acceptHeader);
 HttpMethod StringToHttpMethod(const char* methodStr);
 const char* statusText(int code);
 const char* contentTypeFromPath(const char* path);
-void sendHttpHeader(Client* client, int code, const char* contentType, size_t contentLength = 0,
+bool sendHttpHeader(Client* client, int code, const char* contentType, size_t contentLength = 0,
                     bool connectionClose = true, bool sendContentLength = true);
 String normalizePath(const String& rawPath);
 String normalizeQuery(const String& rawPath);

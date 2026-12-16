@@ -128,9 +128,10 @@ private:
         *w++ = ' ';
         ++r;
       } else if (*r == '%') {
-        char h1 = *(r + 1);
-        char h2 = *(r + 2);
-        if (!isHex(h1) || !isHex(h2)) return 0; // invalid escape
+        char h1 = r[1];
+        if (h1 == '\0' || !isHex(h1)) return 0; // invalid or truncated escape
+        char h2 = r[2];
+        if (h2 == '\0' || !isHex(h2)) return 0; // invalid or truncated escape
         *w++ = (char) ((hexToNibble(h1) << 4) | hexToNibble(h2));
         r += 3;
       } else {
@@ -162,22 +163,50 @@ public:
 
   // Add "key: value" or replace if exists
   bool set(const char* key, const char* value) {
+    if (!key || !value) return false;
     unsigned int klen = (unsigned int) strlen(key);
     unsigned int vlen = (unsigned int) strlen(value);
 
-    unsigned int needed = klen + 1 + vlen + 1; // "key\0value\0"
-
-    if (used_ + needed >= (unsigned int) STORAGE_SIZE) return false;
-
-    // Check if key exists → replace
+    // Check if key exists -> replace safely without corrupting subsequent entries
     for (unsigned int i = 0; i < count_; ++i) {
       if (strcmp(pairs_[i].key, key) == 0) {
-        strcpy(pairs_[i].value, value);
+        unsigned int oldVlen = (unsigned int) strlen(pairs_[i].value);
+        if (vlen > oldVlen && (vlen - oldVlen) > ((unsigned int) STORAGE_SIZE - used_)) return false;
+
+        char* valStart = pairs_[i].value;
+        char* suffixStart = valStart + oldVlen + 1;
+        unsigned int suffixLen = (unsigned int) ((storage_ + used_) - suffixStart);
+
+        if (vlen > oldVlen) {
+          unsigned int delta = vlen - oldVlen;
+          memmove(valStart + vlen + 1, suffixStart, suffixLen);
+          for (unsigned int j = i + 1; j < count_; ++j) {
+            pairs_[j].key += delta;
+            pairs_[j].value += delta;
+          }
+          used_ += delta;
+        } else if (vlen < oldVlen) {
+          unsigned int delta = oldVlen - vlen;
+          memmove(valStart + vlen + 1, suffixStart, suffixLen);
+          for (unsigned int j = i + 1; j < count_; ++j) {
+            pairs_[j].key -= delta;
+            pairs_[j].value -= delta;
+          }
+          used_ -= delta;
+        }
+
+        memcpy(valStart, value, vlen + 1);
         return true;
       }
     }
 
     if (count_ >= (unsigned int) MAX_HEADERS) return false;
+
+    unsigned int needed = klen + 1 + vlen + 1; // "key\0value\0"
+    if (klen > (unsigned int) STORAGE_SIZE || vlen > (unsigned int) STORAGE_SIZE ||
+        needed > ((unsigned int) STORAGE_SIZE - used_)) {
+      return false;
+    }
 
     char* kptr = storage_ + used_;
     memcpy(kptr, key, klen + 1);
