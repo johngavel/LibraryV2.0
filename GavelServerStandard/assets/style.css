@@ -69,7 +69,7 @@ td.warn {
 
 td.ok {
   background-color: var(--ok);
-  color: var(--fg);  
+  color: var(--fg);
 }
 
 thead th, tbody td {
@@ -134,19 +134,40 @@ tbody tr:nth-child(odd) {
   cursor: pointer;
   border-radius: 4px;
 }
-.button:hover {filter: brightness(0.80); }
-.button:active { transform: translateY(1px); }
+
+.button:hover {
+  filter: brightness(0.80);
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
 .button[disabled] {
   cursor: not-allowed;
   opacity: 0.6;
   filter: grayscale(10%);
 }
 
-.button.buttonOK { background-color: var(--ok); }
-.button.buttonError { background-color: var(--error); }
-.button.buttonWarn { background-color: var(--warn); }
-.button.buttonOff {background-color: var(--off); }
-.button.buttonOn {background-color: var(--on); }
+.button.buttonOK {
+  background-color: var(--ok);
+}
+
+.button.buttonError {
+  background-color: var(--error);
+}
+
+.button.buttonWarn {
+  background-color: var(--warn);
+}
+
+.button.buttonOff {
+  background-color: var(--off);
+}
+
+.button.buttonOn {
+  background-color: var(--on);
+}
 
 /* Nav buttons */
 .nav-button {
@@ -159,8 +180,13 @@ tbody tr:nth-child(odd) {
   border-radius: 4px;
 }
 
-.nav-button:hover { filter: brightness(0.80); }
-.nav-button:active { transform: translateY(1px); }
+.nav-button:hover {
+  filter: brightness(0.80);
+}
+
+.nav-button:active {
+  transform: translateY(1px);
+}
 
 .nav-button[disabled] {
   cursor: not-allowed;
@@ -169,12 +195,29 @@ tbody tr:nth-child(odd) {
 }
 
 /* Color mapping */
-.nav-button[data-color="primary"]  { background: var(--accent); }
-.nav-button[data-color="success"]  { background: var(--ok); }
-.nav-button[data-color="warning"]  { background: var(--warn); }
-.nav-button[data-color="danger"]   { background: var(--error); }
-.nav-button[data-color="forward"]  { background: var(--ok); }
-.nav-button[data-color="backward"] { background: var(--fg); }
+.nav-button[data-color="primary"] {
+  background: var(--accent);
+}
+
+.nav-button[data-color="success"] {
+  background: var(--ok);
+}
+
+.nav-button[data-color="warning"] {
+  background: var(--warn);
+}
+
+.nav-button[data-color="danger"] {
+  background: var(--error);
+}
+
+.nav-button[data-color="forward"] {
+  background: var(--ok);
+}
+
+.nav-button[data-color="backward"] {
+  background: var(--fg);
+}
 
 /* Footer */
 footer {
@@ -188,9 +231,20 @@ footer {
 }
 
 /* Status colors */
-.ok    { color: var(--ok); font-weight: bold; }
-.error { color: var(--error); font-weight: bold; }
-.warn  { color: var(--warn); font-weight: bold; }
+.ok {
+  color: var(--ok);
+  font-weight: bold;
+}
+
+.error {
+  color: var(--error);
+  font-weight: bold;
+}
+
+.warn {
+  color: var(--warn);
+  font-weight: bold;
+}
 
 /* Warning container */
 .warning-container {
@@ -220,7 +274,6 @@ footer {
   background: var(--bg);
   text-align: center;
 }
-
 
 /* Title */
 .card-title {
@@ -262,12 +315,22 @@ footer {
 }
 
 @media (max-width: 640px) {
-  .row { grid-template-columns: 1fr; }
+  .row {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Form fields */
-.field { display: grid; gap: 6px; text-align: left; }
-.label { font-weight: 600; }
+.field {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+}
+
+.label {
+  font-weight: 600;
+}
+
 .text {
   padding: 8px 10px;
   border: 2px solid var(--border);
@@ -277,7 +340,9 @@ footer {
   color: var(--fg);
 }
 
-.mono { font-family: var(--console-font); }
+.mono {
+  font-family: var(--console-font);
+}
 
 .text:disabled {
   background-color: #efefef;
@@ -290,7 +355,10 @@ footer {
   align-items: center;
   gap: 8px;
 }
-.switch-label { font-weight: 600; }
+
+.switch-label {
+  font-weight: 600;
+}
 
 /* Buttons area */
 .buttons {
@@ -325,7 +393,9 @@ footer {
   color: var(--error);
 }
 
-.hidden { display: none !important; }
+.hidden {
+  display: none !important;
+}
 
 /* Group container */
 .element-group {
@@ -358,14 +428,18 @@ config-card.row section > h2 {
 }
 
 .device-input {
-    font-size: 20px;   /* increase text size */
-    width: 200px;      /* shrink width */
-    height: 25px;      /* shrink height */
-    padding: 3px 6px;  /* optional: adjust inner spacing */
+  font-size: 20px;
+  /* increase text size */
+  width: 200px;
+  /* shrink width */
+  height: 25px;
+  /* shrink height */
+  padding: 3px 6px;
+  /* optional: adjust inner spacing */
 }
 
 my-temperature {
-  display: none; 
+  display: none;
   padding: 2px 8px;
   border-radius: 6px;
   background: var(--bg);
@@ -375,9 +449,6 @@ my-temperature {
 }
 
 /* When visible (script toggles style.display), you can override if needed */
-my-temperature[style*="display: inline"],
-my-temperature[style*="display: block"] {
+my-temperature[style*="display: inline"], my-temperature[style*="display: block"] {
   display: inline-block;
 }
-
-
