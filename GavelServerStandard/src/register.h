@@ -9,7 +9,6 @@ void registerStaticHTMLFiles(ArrayDirectory* dir) {
   dir->addFile(new StaticFile(ipconfightml_string, ipconfightml, ipconfightml_len));
   dir->addFile(new StaticFile(licensehtml_string, licensehtml, licensehtml_len));
   dir->addFile(new StaticFile(serverhtml_string, serverhtml, serverhtml_len));
-  dir->addFile(new StaticFile(templatehtml_string, templatehtml, templatehtml_len));
   dir->addFile(new StaticFile(terminalhtml_string, terminalhtml, terminalhtml_len));
 }
 
